@@ -15,7 +15,7 @@ function init() {
 
 	app.use(cors({
 		origin: "*",
-		methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+		methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"],
 		allowedHeaders: ["Content-Type", "Authorization"],
 	}));
 
@@ -46,13 +46,13 @@ function init() {
 			return res.status(401).json({ error: "Missing token" });
 		}
 
-		const account = global.getAccount(token);
+		const user = global.getAccount(token);
 
-		if (!account) {
+		if (!user) {
 			return res.status(401).json({ error: "Invalid token" });
 		}
 
-		(req as any).account = account;
+		(req as any).user = user;
 
 		next();
 	}

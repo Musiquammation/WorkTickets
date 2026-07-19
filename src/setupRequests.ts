@@ -21,44 +21,52 @@ export class ClientError extends Error {
 export function setupRequests(global: Global, app: Express) {
 	function serve<Q>(
 		method: 'GET'
-			 | 'POST'
-			 | 'PUT'
-			 | 'PATCH'
-			 | 'DELETE'
-			 | 'OPTIONS'
-			 | 'HEAD'
-		,
+			| 'POST'
+			| 'PUT'
+			| 'PATCH'
+			| 'DELETE'
+			| 'OPTIONS'
+			| 'HEAD',
 		route: string,
 		title: string,
 		desc: string,
-		call: (payload: Q,) => any
+		call: (payload: Q) => any
 	) {
 		const handler = async (
 			req: Request<{}, {}, Q>,
 			res: Response
 		) => {
-			if ("account" in req) {
-				(req.body as any).account = req.account;
-			}
-
 			try {
-				const r = await call(req.body);
+				const subBody: any =
+					method === "GET" || method === "HEAD"
+						? { ...req.query }
+						: { ...req.body };
+
+				if ("user" in req) {
+					subBody.user = req.user;
+				}
+
+				const r = await call(subBody);
 
 				if (r === undefined) {
 					return res.sendStatus(204);
 				}
 
 				return res.json(r);
+
 			} catch (e) {
 				if (e instanceof ClientError) {
-                    return res.status(e.statusCode).json({
-                        error: e.message
-                    });
-                }
+					return res.status(e.statusCode).json({
+						error: e.message
+					});
+				}
 
-				const message = e instanceof Error ? e.message : "Unknown error";
+				const message = e instanceof Error
+					? e.message
+					: "Unknown error";
 
 				console.error(e);
+
 				return res.status(500).json({
 					error: message,
 				});
@@ -95,15 +103,28 @@ export function setupRequests(global: Global, app: Express) {
 		"Singin",
 		"Create account if pseudo is not already taken",
 		async payload => {
-			const id = await global.signinClient(
+			const token = await global.signinClient(
 				payload.name,
 				payload.password,
 				payload.pseudo
 			);
-			if (id === null) {
+
+			if (token === null) {
 				throw new ClientError("Name already taken", 401);
 			}
-			return {token: id};
+			return {token};
+		}
+	);
+
+	serve<{
+		user: string
+	}>(
+		'GET',
+		"/auth/name",
+		"Get name of the user",
+		"Get name of the user",
+		async payload => {
+			return await global.db.getUserName(payload.user);
 		}
 	);
 }
